@@ -11,6 +11,9 @@ import android.view.View;
 import android.widget.*;
 import com.indolibs.test.R;
 
+import com.google.android.material.tabs.TabLayout;
+import com.google.android.material.tabs.TabLayoutMediator;
+
 import com.indolibs.test.ui.account.AccountFragment;
 import com.indolibs.test.ui.card.MemberCardFragment;
 import com.indolibs.test.ui.feed.FeedListFragment;
