@@ -31,6 +31,9 @@ public class MemberCardFragment extends Fragment {
     private TextView tvBackMemberInfo;
 
     @Nullable
+    private Boolean renderedSide = null;
+
+    @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
@@ -40,6 +43,8 @@ public class MemberCardFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+
+        renderedSide = null;
 
         layoutEmptyCardState = view.findViewById(R.id.layoutEmptyCardState);
         cardContainer = view.findViewById(R.id.cardContainer);
@@ -100,21 +105,24 @@ public class MemberCardFragment extends Fragment {
         accountViewModel.getMemberCard().observe(getViewLifecycleOwner(), card -> {
             boolean isBack = Boolean.TRUE.equals(accountViewModel.isBackSide().getValue());
             bindCardData(card);
-            applySide(card, isBack, false);
+            syncSideVisibility(card, isBack, false);
         });
 
         accountViewModel.isBackSide().observe(getViewLifecycleOwner(), isBack -> {
             MemberCard card = accountViewModel.getMemberCard().getValue();
             boolean back = Boolean.TRUE.equals(isBack);
+            boolean shouldAnimate = renderedSide != null && !renderedSide.equals(back);
             bindCardData(card);
-            applySide(card, back, true);
+            syncSideVisibility(card, back, shouldAnimate);
         });
     }
 
     private void bindCardData(@Nullable MemberCard card) {
         if (card == null) {
+            renderedSide = null;
             layoutEmptyCardState.setVisibility(View.VISIBLE);
             cardContainer.setVisibility(View.GONE);
+            cardContainer.animate().cancel();
             cardContainer.setRotationY(0f);
             return;
         }
@@ -130,13 +138,18 @@ public class MemberCardFragment extends Fragment {
         tvBackMemberInfo.setText(card.name + " • ID: " + card.memberId + " (" + card.tier + ")");
     }
 
-    private void applySide(@Nullable MemberCard card, boolean isBack, boolean animate) {
-        if (card == null) return;
+    private void syncSideVisibility(@Nullable MemberCard card, boolean isBack, boolean animate) {
+        if (card == null) {
+            return;
+        }
+
+        renderedSide = isBack;
 
         float scale = requireContext().getResources().getDisplayMetrics().density;
         cardContainer.setCameraDistance(8000 * scale);
 
         if (!animate) {
+            cardContainer.animate().cancel();
             cardContainer.setRotationY(0f);
             cardFrontLayout.setVisibility(isBack ? View.GONE : View.VISIBLE);
             cardBackLayout.setVisibility(isBack ? View.VISIBLE : View.GONE);
@@ -168,6 +181,7 @@ public class MemberCardFragment extends Fragment {
         if (parentPager != null) {
             parentPager.setUserInputEnabled(true);
         }
+        renderedSide = null;
         super.onDestroyView();
         layoutEmptyCardState = null;
         cardContainer = null;
