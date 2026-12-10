@@ -11,17 +11,24 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
-
+import androidx.viewpager2.widget.ViewPager2;
 import com.indolibs.test.R;
 import com.indolibs.test.model.MemberCard;
 import com.indolibs.test.viewmodel.AccountViewModel;
 
 public class MemberCardFragment extends Fragment {
     private AccountViewModel accountViewModel;
-    private View layoutEmptyState;
+
+    private View layoutEmptyCardState;
     private View cardContainer;
-    private TextView tvCardTitle;
-    private TextView tvCardDetail;
+    private View cardFrontLayout;
+    private View cardBackLayout;
+
+    private TextView tvFrontTier;
+    private TextView tvFrontName;
+    private TextView tvFrontMemberId;
+    private TextView tvBackQrCode;
+    private TextView tvBackMemberInfo;
 
     @Nullable
     @Override
@@ -34,10 +41,16 @@ public class MemberCardFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        layoutEmptyState = view.findViewById(R.id.layoutEmptyCardState);
+        layoutEmptyCardState = view.findViewById(R.id.layoutEmptyCardState);
         cardContainer = view.findViewById(R.id.cardContainer);
-        tvCardTitle = view.findViewById(R.id.tvCardTitle);
-        tvCardDetail = view.findViewById(R.id.tvCardDetail);
+        cardFrontLayout = view.findViewById(R.id.cardFrontLayout);
+        cardBackLayout = view.findViewById(R.id.cardBackLayout);
+
+        tvFrontTier = view.findViewById(R.id.tvFrontTier);
+        tvFrontName = view.findViewById(R.id.tvFrontName);
+        tvFrontMemberId = view.findViewById(R.id.tvFrontMemberId);
+        tvBackQrCode = view.findViewById(R.id.tvBackQrCode);
+        tvBackMemberInfo = view.findViewById(R.id.tvBackMemberInfo);
 
         accountViewModel = new ViewModelProvider(requireActivity()).get(AccountViewModel.class);
 
@@ -68,63 +81,102 @@ public class MemberCardFragment extends Fragment {
                 });
 
         cardContainer.setOnTouchListener((v, event) -> {
+            ViewPager2 parentPager = requireActivity().findViewById(R.id.viewPager);
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN && parentPager != null) {
+                parentPager.setUserInputEnabled(false);
+            } else if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
+                    && parentPager != null) {
+                parentPager.setUserInputEnabled(true);
+            }
+
             detector.onTouchEvent(event);
-            if (event.getAction() == MotionEvent.ACTION_UP) {
+            if (action == MotionEvent.ACTION_UP) {
                 v.performClick();
             }
             return true;
         });
 
         accountViewModel.getMemberCard().observe(getViewLifecycleOwner(), card -> {
-            Boolean isBack = accountViewModel.isBackSide().getValue();
-            bindCardState(card, Boolean.TRUE.equals(isBack));
+            boolean isBack = Boolean.TRUE.equals(accountViewModel.isBackSide().getValue());
+            bindCardData(card);
+            applySide(card, isBack, false);
         });
 
         accountViewModel.isBackSide().observe(getViewLifecycleOwner(), isBack -> {
             MemberCard card = accountViewModel.getMemberCard().getValue();
             boolean back = Boolean.TRUE.equals(isBack);
-            bindCardState(card, back);
-            if (card != null) {
-                animateFlip(back);
-            }
+            bindCardData(card);
+            applySide(card, back, true);
         });
     }
 
-    private void bindCardState(@Nullable MemberCard card, boolean isBack) {
+    private void bindCardData(@Nullable MemberCard card) {
         if (card == null) {
-            layoutEmptyState.setVisibility(View.VISIBLE);
+            layoutEmptyCardState.setVisibility(View.VISIBLE);
             cardContainer.setVisibility(View.GONE);
             cardContainer.setRotationY(0f);
             return;
         }
 
-        layoutEmptyState.setVisibility(View.GONE);
+        layoutEmptyCardState.setVisibility(View.GONE);
         cardContainer.setVisibility(View.VISIBLE);
 
-        if (isBack) {
-            tvCardTitle.setText("Tampak Belakang • " + card.tier);
-            tvCardDetail.setText("ID: " + card.memberId + " | QR: " + card.qrCode);
-        } else {
-            tvCardTitle.setText(card.name);
-            tvCardDetail.setText("Member ID: " + card.memberId + " (" + card.tier + ")");
-        }
+        tvFrontTier.setText(card.tier);
+        tvFrontName.setText(card.name);
+        tvFrontMemberId.setText("Member ID: " + card.memberId);
+
+        tvBackQrCode.setText("Kode: " + card.qrCode);
+        tvBackMemberInfo.setText(card.name + " • ID: " + card.memberId + " (" + card.tier + ")");
     }
 
-    private void animateFlip(boolean isBack) {
+    private void applySide(@Nullable MemberCard card, boolean isBack, boolean animate) {
+        if (card == null) return;
+
         float scale = requireContext().getResources().getDisplayMetrics().density;
         cardContainer.setCameraDistance(8000 * scale);
+
+        if (!animate) {
+            cardContainer.setRotationY(0f);
+            cardFrontLayout.setVisibility(isBack ? View.GONE : View.VISIBLE);
+            cardBackLayout.setVisibility(isBack ? View.VISIBLE : View.GONE);
+            return;
+        }
+
+        cardContainer.animate().cancel();
+        cardContainer.setRotationY(0f);
         cardContainer.animate()
-                .rotationY(isBack ? 180f : 0f)
-                .setDuration(250)
+                .rotationY(90f)
+                .setDuration(125)
+                .withEndAction(() -> {
+                    if (cardFrontLayout != null && cardBackLayout != null && cardContainer != null) {
+                        cardFrontLayout.setVisibility(isBack ? View.GONE : View.VISIBLE);
+                        cardBackLayout.setVisibility(isBack ? View.VISIBLE : View.GONE);
+                        cardContainer.setRotationY(-90f);
+                        cardContainer.animate()
+                                .rotationY(0f)
+                                .setDuration(125)
+                                .start();
+                    }
+                })
                 .start();
     }
 
     @Override
     public void onDestroyView() {
+        ViewPager2 parentPager = getActivity() != null ? getActivity().findViewById(R.id.viewPager) : null;
+        if (parentPager != null) {
+            parentPager.setUserInputEnabled(true);
+        }
         super.onDestroyView();
-        layoutEmptyState = null;
+        layoutEmptyCardState = null;
         cardContainer = null;
-        tvCardTitle = null;
-        tvCardDetail = null;
+        cardFrontLayout = null;
+        cardBackLayout = null;
+        tvFrontTier = null;
+        tvFrontName = null;
+        tvFrontMemberId = null;
+        tvBackQrCode = null;
+        tvBackMemberInfo = null;
     }
 }
