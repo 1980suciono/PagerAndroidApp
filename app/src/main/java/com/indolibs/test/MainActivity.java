@@ -35,7 +35,7 @@ public class MainActivity extends AppCompatActivity {
                         return new MemberCardFragment();
                     case 2:
                     default:
-                        return new ProfileFragment();
+                        return new AccountFragment();
                 }
             }
 

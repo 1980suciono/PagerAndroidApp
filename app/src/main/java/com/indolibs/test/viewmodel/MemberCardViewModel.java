@@ -4,6 +4,8 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
+import com.indolibs.test.model.MemberCard;
+
 public class MemberCardViewModel extends ViewModel {
     private final MutableLiveData<MemberCard> cardLiveData = new MutableLiveData<>();
     private final MutableLiveData<Boolean> showBackSide = new MutableLiveData<>(false);
